@@ -1,0 +1,244 @@
+{
+  "name": "AI News | RSS to local digest",
+  "nodes": [
+    {
+      "id": "48cdff1b-97dc-407b-bbef-b8f36b91c575",
+      "name": "Run digest",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        140
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fa48b6ce-686c-45a0-8e80-681a6287a5f7",
+      "name": "Read OpenAI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "url": "https://openai.com/news/rss.xml",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "144b31d4-3fd2-4b07-b07e-a8bca3e1a097",
+      "name": "Select OpenAI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const source = \"OpenAI\";\nconst rows = $input.all().map(item => item.json);\nconst articles = [];\nconst seen = new Set();\nlet invalid = 0;\nconst failed = rows.some(row => row.error);\nfor (const row of rows) {\n  if (row.error || !Object.keys(row).length) continue;\n  const title = String(row.title || '').trim();\n  const url = String(row.link || '').trim();\n  if (!title || !/^https?:\\/\\//i.test(url)) { invalid++; continue; }\n  if (seen.has(url)) continue;\n  seen.add(url);\n  const ts = Date.parse(row.isoDate || row.pubDate || '');\n  const date = Number.isFinite(ts) ? new Date(ts).toISOString() : null;\n  const summary = String(row.contentSnippet || row.description || row.content || '').slice(0, 4000);\n  articles.push({title,url,source,date,summary,content_type:'article'});\n}\narticles.sort((a,b) => (b.date || '').localeCompare(a.date || ''));\nconst selected = articles.slice(0, 3);\nreturn [{json:{source,failed,invalid,articles:selected}}];"
+      }
+    },
+    {
+      "id": "44a80d10-8782-43c6-b862-ff451bab998d",
+      "name": "Read Google AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        280
+      ],
+      "parameters": {
+        "url": "https://blog.google/technology/ai/rss/",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b23a1eaf-80a7-40b4-8dfd-964f51059a4b",
+      "name": "Select Google AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const source = \"Google AI\";\nconst rows = $input.all().map(item => item.json);\nconst articles = [];\nconst seen = new Set();\nlet invalid = 0;\nconst failed = rows.some(row => row.error);\nfor (const row of rows) {\n  if (row.error || !Object.keys(row).length) continue;\n  const title = String(row.title || '').trim();\n  const url = String(row.link || '').trim();\n  if (!title || !/^https?:\\/\\//i.test(url)) { invalid++; continue; }\n  if (seen.has(url)) continue;\n  seen.add(url);\n  const ts = Date.parse(row.isoDate || row.pubDate || '');\n  const date = Number.isFinite(ts) ? new Date(ts).toISOString() : null;\n  const summary = String(row.contentSnippet || row.description || row.content || '').slice(0, 4000);\n  articles.push({title,url,source,date,summary,content_type:'article'});\n}\narticles.sort((a,b) => (b.date || '').localeCompare(a.date || ''));\nconst selected = articles.slice(0, 3);\nreturn [{json:{source,failed,invalid,articles:selected}}];"
+      }
+    },
+    {
+      "id": "79374bdf-00b6-4406-a16d-83cc3a72de2a",
+      "name": "Join feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        750,
+        140
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    },
+    {
+      "id": "70db66c1-5fd8-4c83-b952-8540d814df3e",
+      "name": "Prepare batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const feeds = $input.all().map(i => i.json);\nconst articles = feeds.flatMap(f => f.articles);\nconst sources = feeds.map(f => ({source:f.source,selected:f.articles.length,invalid:f.invalid,failed:!!f.failed}));\nif (!articles.length) throw new Error('No usable RSS stories. ' + JSON.stringify(sources));\nreturn [{json:{articles,sources,workflow_run_id:String($execution.id),report_date:$now.toISODate()}}];"
+      }
+    },
+    {
+      "id": "c1dc83f9-364c-44dd-afd8-4c0c7638e291",
+      "name": "Process stories",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/process",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({articles: $json.articles}) }}",
+        "options": {
+          "timeout": 240000
+        }
+      }
+    },
+    {
+      "id": "a6dbcbfc-5ddd-454d-a0aa-c60f2d35c468",
+      "name": "Review digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const batch = $('Prepare batch').first().json;\nconst response = $input.first().json;\nif (!response.run_id || !Array.isArray(response.articles)) throw new Error('Unexpected intelligence response');\nconst gaps = batch.sources.some(s => s.failed || s.invalid || !s.selected);\nconst status = gaps && response.status === 'ok' ? 'partial' : response.status;\nconst stories = response.articles.map(row => ({\n  title:row.title, summary:row.ai_summary, status:row.summary_status,\n  references:row.references\n}));\nreturn [{json:{workflow_run_id:batch.workflow_run_id,report_date:batch.report_date,\n  run_id:response.run_id,status,sources:batch.sources,stories,\n  warnings:response.warnings,errors:response.errors,summary_counts:response.summary_counts}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Run digest": {
+      "main": [
+        [
+          {
+            "node": "Read OpenAI",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Google AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Select OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Join feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Google AI": {
+      "main": [
+        [
+          {
+            "node": "Select Google AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Google AI": {
+      "main": [
+        [
+          {
+            "node": "Join feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join feeds": {
+      "main": [
+        [
+          {
+            "node": "Prepare batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare batch": {
+      "main": [
+        [
+          {
+            "node": "Process stories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process stories": {
+      "main": [
+        [
+          {
+            "node": "Review digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 420
+  },
+  "pinData": {}
+}

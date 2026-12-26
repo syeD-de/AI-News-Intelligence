@@ -1,0 +1,29 @@
+{
+  "timezone": "Asia/Kolkata",
+  "feeds": {
+    "OpenAI": "https://openai.com/news/rss.xml",
+    "Google AI": "https://blog.google/technology/ai/rss/",
+    "TechCrunch AI": "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "TechCrunch": "https://techcrunch.com/feed/",
+    "Ars Technica": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+    "Daily AI Brief": "https://dailyaibrief.com/feed/",
+    "The Rundown AI": "https://www.therundown.ai/sitemap.xml",
+    "Staying Ahead with AI": "https://newsletter.stayingahead.com/"
+  },
+  "channels": {
+    "OpenAI": "UCXZCJLdBC09xxGZ6gcdrc6A",
+    "Google DeepMind": "UCP7jMXSY2xbc3KCAE0MHQ-A"
+  },
+  "caption_languages": [
+    "en",
+    "hi"
+  ],
+  "first_monday": "2026-12-21",
+  "india": {
+    "The Indian Express": "https://indianexpress.com/section/technology/feed/",
+    "MediaNama": "https://www.medianama.com/feed/",
+    "Analytics India Magazine": "https://analyticsindiamag.com/feed/",
+    "Inc42": "https://inc42.com/feed/"
+  },
+  "summary_lines": 25
+}

@@ -60,6 +60,7 @@ class NewsItem(BaseModel):
 
 # Incoming batch of articles
 class NewsRequest(BaseModel):
+    summary_lines: Literal[20, 25, 30] | None = None
     articles: list[SkipValidation[NewsItem]] = Field(min_length=1)
 
 
@@ -112,7 +113,7 @@ def process_news(request: NewsRequest):
         warnings.add("model_unavailable")
 
     try:
-        results = process_articles(valid, warnings)
+        results = process_articles(valid, warnings, request.summary_lines)
     except Exception as exc:
         log.error(json.dumps({"run_id": run_id, "error": type(exc).__name__}))
         raise HTTPException(500, f"Processing failed. Run {run_id}") from exc

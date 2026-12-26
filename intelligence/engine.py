@@ -1,5 +1,7 @@
 from http.client import HTTPException as HTTPExceptionBase
 import json
+import re
+from datetime import date
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from html.parser import HTMLParser
@@ -179,26 +181,36 @@ def title_key(title):
     import re
 
     title = clean_text(title).lower()
-    return re.sub(r"[^a-z0-9]+", " ", title).strip()
+    return re.sub(r"[\W_]+", " ", title).strip()
+
+def keywords(title):
+    excluded = {"with", "from", "this", "that", "what", "news", "more",
+                "have", "their", "after", "year", "will", "into", "about",
+                "could", "your", "here", "than", "says", "first", "over"}
+    return {w for w in title_key(title).split() if len(w) >= 4} - excluded
+
+
+def close_dates(a, b):
+    try:
+        return abs((date.fromisoformat(a["date"][:10]) -
+                    date.fromisoformat(b["date"][:10])).days) <= 1
+    except (ValueError, KeyError):
+        return True
+
 
 def same_event(a, b):
     import re
 
-    left, right = a["title"], b["title"]
+    left, right = sorted((a["title"], b["title"]), key=lambda s: (title_key(s), s))
+    if title_key(left) == title_key(right):
+        return False
+    if not close_dates(a, b):
+        return False
 
     if not left or not right:
         return False
 
-    # Check for shared keywords
-    words = (
-        set(title_key(left).split())
-        & set(title_key(right).split())
-    )
-
-    if not any(
-        len(w) >= 4
-        for w in words - {"with", "from", "this", "that"}
-    ):
+    if not (keywords(left) & keywords(right)):
         return False
 
     # Protect different model versions and numbers
@@ -249,50 +261,62 @@ def same_event(a, b):
 def deduplicate_articles(articles, warnings=None):
     if warnings is None:
         warnings = set()
-    groups = []
+    # Stable traversal prevents feed order from changing semantic comparisons.
+    # Preserve original display order inside each connected component.
+    items = [normalize_article(raw) for raw in articles]
+    parents = list(range(len(items)))
 
-    for raw in articles:
-        item = normalize_article(raw)
-        keys = set()
+    def root(i):
+        while parents[i] != i:
+            parents[i] = parents[parents[i]]
+            i = parents[i]
+        return i
 
-        title = title_key(item["title"])
+    def join(i, j):
+        parents[root(j)] = root(i)
 
+    order = sorted(range(len(items)), key=lambda i: (
+        title_key(items[i]["title"]), items[i]["url"], items[i]["date"], items[i]["source"]
+    ))
+    urls, titles, candidates = {}, {}, {}
+    for i in order:
+        item = items[i]
+        url, title = item["url"], title_key(item["title"])
+        if url:
+            join(i, urls.setdefault(url, i))
         if title:
-            keys.add(("title", title))
+            for other in titles.setdefault(title, []):
+                if close_dates(item, items[other]):
+                    join(i, other)
+            titles[title].append(i)
 
-        if item["url"]:
-            keys.add(("url", item["url"]))
+    compared = set()
+    for i in order:
+        item = items[i]
+        version = tuple(sorted(re.findall(r"\d+(?:\.\d+)?", item["title"])))
+        keys = {(word, version) for word in keywords(item["title"])}
+        possible = {j for word in keys for j in candidates.get(word, [])}
+        for j in sorted(possible, key=lambda j: (title_key(items[j]["title"]), items[j]["url"])):
+            if "model_unavailable" in warnings:
+                break
+            pair = (root(i), root(j))
+            if pair[0] == pair[1] or pair in compared:
+                continue
+            compared.add(pair)
+            match = same_event(item, items[j])
+            if match is None:
+                warnings.add("model_unavailable")
+            elif match:
+                join(i, j)
+        for word in keys:
+            candidates.setdefault(word, []).append(i)
 
-        matches = [g for g in groups if g[0] & keys]
-
-        # Semantic duplicate detection
-        if not matches and "model_unavailable" not in warnings:
-            for group in groups:
-                match = same_event(item, group[1][0])
-                if match is None:
-                    warnings.add("model_unavailable")
-                    break
-                if match:
-                    matches = [group]
-                    break
-
-        if not matches:
-            groups.append((keys, [item]))
-            continue
-
-        known, rows = matches[0]
-        known.update(keys)
-
-        for group in matches[1:]:
-            known.update(group[0])
-            rows.extend(group[1])
-            groups.remove(group)
-
-        rows.append(item)
+    groups = {}
+    for i, item in enumerate(items):
+        groups.setdefault(root(i), []).append(item)
 
     results = []
-
-    for _, rows in groups:
+    for rows in groups.values():
         story = next(
             (r for r in rows if r["url"]),
             rows[0]
@@ -316,6 +340,7 @@ def deduplicate_articles(articles, warnings=None):
             if not story["title"]:
                 story["title"] = row["title"]
 
+        rows = sorted(rows, key=lambda r: (r["date"], r["url"], r["summary"]))
         story["summary"] = " ".join(
             dict.fromkeys(
                 r["summary"] for r in rows
@@ -459,6 +484,8 @@ def summarize_text(text, title=""):
         )
 
         points = 3 * min(3, len(terms & words))
+        if re.search(r"\b(launches|introduces|announc(?:ing|ed|es)|unveils|released)\b", part, re.I):
+            points += 3
 
         # Prioritize financial and percentage information
         if re.search(
@@ -476,6 +503,8 @@ def summarize_text(text, title=""):
         ):
             points += 12
 
+        if re.search(r"\b(subscribe|newsletter|click here|opens in a new window)\b", part, re.I):
+            points -= 5
         return points
 
     # Split content into sentences
@@ -537,7 +566,7 @@ def summarize_text(text, title=""):
         key=lambda p: score(p) + 2 * (p == choice)
     )
 
-def process_articles(articles, warnings=None):
+def process_articles(articles, warnings=None, summary_lines=None):
     if warnings is None:
         warnings = set()
     results = deduplicate_articles(articles, warnings)
@@ -555,8 +584,24 @@ def process_articles(articles, warnings=None):
             article["summary_status"] = "missing_transcript" if missing else "missing_text"
             continue
 
-        if "model_unavailable" in warnings and len(text.split()) > 35:
+        target = summary_lines
+        if target is None and len(text.split()) >= 300 and any(
+            ref["transcript_available"] is None for ref in article["references"]
+        ):
+            target = 25
+        if not target and "model_unavailable" in warnings and len(text.split()) > 35:
             article["summary_status"] = "model_unavailable"
+            continue
+
+        if target:
+            from .brief import key_points
+            try:
+                points = key_points(text, article["title"], target, "model_unavailable" not in warnings)
+            except (OSError, HTTPExceptionBase, ValueError, TypeError, IndexError, KeyError):
+                warnings.add("detail_fallback")
+                points = key_points(text, article["title"], target, False)
+            article.update(key_points=points, ai_summary="\n".join(points),
+                           summary_method="key_points", summary_status="ok")
             continue
 
         try:

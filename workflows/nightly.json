@@ -1,0 +1,111 @@
+{
+  "name": "AI News | Nightly reports for India and the world",
+  "id": "soloDailyReport1",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "executionTimeout": 3300
+  },
+  "nodes": [
+    {
+      "id": "21d1c988-e175-4173-ad04-f1ae99da3110",
+      "name": "Nightly launcher",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "id": "21d1c988-e175-4173-ad04-f1ae99da3111",
+      "name": "Check solo worker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "http://127.0.0.1:8011/health",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        280,
+        180
+      ]
+    },
+    {
+      "id": "21d1c988-e175-4173-ad04-f1ae99da3112",
+      "name": "Collect and build both editions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8011/daily",
+        "options": {
+          "timeout": 2400000
+        }
+      },
+      "position": [
+        560,
+        180
+      ]
+    },
+    {
+      "id": "21d1c988-e175-4173-ad04-f1ae99da3113",
+      "name": "Verify Google Drive delivery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8011/deliver",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "position": [
+        840,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Nightly launcher": {
+      "main": [
+        [
+          {
+            "node": "Check solo worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check solo worker": {
+      "main": [
+        [
+          {
+            "node": "Collect and build both editions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect and build both editions": {
+      "main": [
+        [
+          {
+            "node": "Verify Google Drive delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
