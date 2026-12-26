@@ -14,7 +14,7 @@ WORD = re.compile(r"[\w'-]+")
 NUM = re.compile(r"[$₹£€]?\d[\d,]*(?:\.\d+)?%?")
 HEDGE = re.compile(r"\b(?:not|never|may|could|might|would|alleg\w+|plans?|reportedly|estimat\w+|expected|propos\w+|claim\w+|denied|pending|talks)\b", re.I)
 NOISE = re.compile(r"(?i)(subscribe to|sign up for|click here|read more|view all|join us at|the post .+ appeared first|all rights reserved|disclosure:|follow us|early bird|image credits?:|updated on:|share this article|sponsored by)")
-BREAK = re.compile(r'(?<=[.!?])\s+(?=[“"‘A-Z0-9₹$])')
+BREAK = re.compile(r'(?<!\b[A-Z]\.)(?<!\bMr\.)(?<!\bDr\.)(?<!\bMs\.)(?<=[.!?])\s+(?=[“"‘A-Z0-9₹$])')
 
 
 def terms(s):
@@ -94,6 +94,9 @@ def supported(point, evidence):
     if NUM.findall(point) != NUM.findall(evidence):
         return False
     if HEDGE.search(evidence) and not HEDGE.search(point):
+        return False
+    qualifiers = r"\b(?:up to|at least|at most|nearly|more than|less than|over|under|approximately|around|about|roughly)\s+(?=[$₹£€]?\d)"
+    if re.findall(qualifiers, evidence.lower()) != re.findall(qualifiers, point.lower()):
         return False
     for pattern in [r"\b(?:not|never|no|denied)\b",r"\b(?:million|billion|trillion|crore|lakh)\b"]:
         if set(re.findall(pattern, point.lower())) != set(re.findall(pattern, evidence.lower())):

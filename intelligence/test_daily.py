@@ -166,3 +166,9 @@ class DailyTests(unittest.TestCase):
         result = engine.process_articles([row], {"model_unavailable"})[0]
         self.assertGreater(len(result["key_points"]), 5)
         self.assertEqual(result["ai_summary"], "\n".join(result["key_points"]))
+
+    def test_qualified_amounts_and_abbreviations(self):
+        from .brief import candidates, supported
+        source = "Example Labs raised up to $5 million at its U.S. HQ in Virginia."
+        self.assertEqual(candidates(source, "Example Labs"), [source])
+        self.assertFalse(supported(source.replace("up to ", ""), source))
