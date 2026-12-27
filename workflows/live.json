@@ -1,0 +1,273 @@
+{
+  "name": "AI News Intelligence · Live edition",
+  "id": "AiNewsLiveDemo01",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "executionTimeout": 3300
+  },
+  "nodes": [
+    {
+      "id": "da611031-4a4b-4999-9888-ccab23011200",
+      "name": "Run today's news",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "id": "da611031-4a4b-4999-9888-ccab23011201",
+      "name": "Collect 14 sources",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8012/collect",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-News-Demo",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "position": [
+        230,
+        240
+      ]
+    },
+    {
+      "id": "da611031-4a4b-4999-9888-ccab23011202",
+      "name": "Summarize with Phi-3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8012/summarize",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-News-Demo",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id }) }}",
+        "options": {
+          "timeout": 2400000
+        }
+      },
+      "position": [
+        460,
+        240
+      ]
+    },
+    {
+      "id": "da611031-4a4b-4999-9888-ccab23011203",
+      "name": "Build Word reports",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8012/write",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-News-Demo",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "position": [
+        690,
+        240
+      ]
+    },
+    {
+      "id": "da611031-4a4b-4999-9888-ccab23011204",
+      "name": "Upload and verify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8012/deliver",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-News-Demo",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "position": [
+        920,
+        240
+      ]
+    },
+    {
+      "id": "da611031-4a4b-4999-9888-ccab23011205",
+      "name": "Open reports",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8012/results",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-News-Demo",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        1150,
+        240
+      ]
+    },
+    {
+      "id": "af519902-4a4b-4999-9888-ccab23011200",
+      "name": "Phase 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        80
+      ],
+      "parameters": {
+        "content": "### 01   /   Discover\nToday’s feeds and channels · India time",
+        "width": 440,
+        "height": 350,
+        "color": 5
+      }
+    },
+    {
+      "id": "af519902-4a4b-4999-9888-ccab23011201",
+      "name": "Phase 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        80
+      ],
+      "parameters": {
+        "content": "### 02   /   Understand\nDeduplicate, summarize and format two editions",
+        "width": 440,
+        "height": 350,
+        "color": 7
+      }
+    },
+    {
+      "id": "af519902-4a4b-4999-9888-ccab23011202",
+      "name": "Phase 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        80
+      ],
+      "parameters": {
+        "content": "### 03   /   Deliver\nVerify Drive files and return both links",
+        "width": 440,
+        "height": 350,
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Run today's news": {
+      "main": [
+        [
+          {
+            "node": "Collect 14 sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect 14 sources": {
+      "main": [
+        [
+          {
+            "node": "Summarize with Phi-3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize with Phi-3": {
+      "main": [
+        [
+          {
+            "node": "Build Word reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Word reports": {
+      "main": [
+        [
+          {
+            "node": "Upload and verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload and verify": {
+      "main": [
+        [
+          {
+            "node": "Open reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

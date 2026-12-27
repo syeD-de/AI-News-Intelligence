@@ -1,0 +1,19 @@
+name: ai-news
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.20
+    ports:
+      - "127.0.0.1:5682:5678"
+    environment:
+      GENERIC_TIMEZONE: Asia/Kolkata
+      TZ: Asia/Kolkata
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_EDITOR_BASE_URL: http://localhost:5682/
+      EXECUTIONS_DATA_MAX_AGE: "48"
+    volumes:
+      - editor:/home/node/.n8n
+      - ./workflows:/imports:ro
+volumes:
+  editor:

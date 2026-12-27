@@ -36,6 +36,28 @@ def log(**event):
         output.write(json.dumps(dict(time=datetime.now().astimezone().isoformat(), **event)) + "\n")
 
 
+def choose_device(executable):
+    """Respect an override and match the NVIDIA adapter even after Vulkan renumbering."""
+    if os.environ.get("PHI3_DEVICE"):
+        return os.environ["PHI3_DEVICE"]
+    try:
+        result = subprocess.run(
+            [str(executable), "--list-devices"], cwd=executable.parent, timeout=15,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=HIDDEN,
+            text=True, errors="replace", check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "Vulkan0"
+    adapters = []
+    for line in result.stdout.splitlines():
+        name, _, description = line.strip().partition(":")
+        if name.startswith("Vulkan") and name[6:].isdigit():
+            adapters.append(name)
+            if "nvidia" in description.lower():
+                return name
+    return adapters[0] if adapters else "Vulkan0"
+
+
 @contextmanager
 def local_model():
     folder = Path(os.getenv("PHI3_HOME", str(ROOT.parent / "Phi-3-Mini")))
@@ -46,7 +68,7 @@ def local_model():
             proc = subprocess.Popen([
                 str(executable), "-m", "phi3-mini.gguf", "--alias", "phi3-mini",
                 "--host", "127.0.0.1", "--port", "8183", "--device",
-                os.getenv("PHI3_DEVICE", "Vulkan1"), "-ngl", "99", "-c", "4096",
+                choose_device(executable), "-ngl", "99", "-c", "4096",
                 "-np", "1", "--no-jinja", "--chat-template", "phi3", "--temp", "0",
                 "--cors-origins", "localhost", "--offline", "--no-ui-mcp-proxy",
             ], cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
