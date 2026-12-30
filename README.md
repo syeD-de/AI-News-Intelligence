@@ -1,16 +1,22 @@
 ![AI News Intelligence • Global and India technology briefings](cover.svg)
 
-[![Click here to start](start.svg)](http://localhost:5682/workflow/AiNewsLiveDemo01)
+## [Read the news archive →](news/)
 
-**[Open the Google Drive archive](https://drive.google.com/drive/folders/19caEt9Xx8Gluynt8bDhgLGqSXe79OPoh)** &nbsp; · &nbsp; [Sources](sources.json) &nbsp; · &nbsp; [Workflow files](workflows) &nbsp; · &nbsp; [Setup and tests](SETUP.md)
+**[🌐 Global News](news/Global%20News/)** &nbsp; · &nbsp; **[🇮🇳 Local News · India](news/Local%20News/)**
+
+Choose a week and date to read the summaries and open the original sources. No installation or Google account is required.
+
+[Sources](sources.json) &nbsp; · &nbsp; [Workflow files](workflows) &nbsp; · &nbsp; [Setup and tests](SETUP.md)
 
 AI News Intelligence checks 14 feeds and channels, groups duplicate stories, and turns the day's reporting into two Word briefings. Each story links back to its publishers. Phi-3 Mini runs locally on Windows.
 
-## Run a live edition
+## Run a live edition on a configured laptop
+
+[![Click here to start](start.svg)](http://localhost:5682/workflow/AiNewsLiveDemo01)
 
 1. **Start the laptop services.** Double-click **AI News - Click here to start** on the Windows desktop, or run **Start Demo.cmd** in the project folder. This opens Docker Desktop, checks the Windows worker and loads the editor. Once the services are running, the green button above opens the same workflow.
 2. **Click Execute** at the bottom of the n8n editor. Watch the nodes turn green. Allow several minutes for local inference and the Drive upload. No publishing or cloud n8n account is required.
-3. **Show the result.** Double-click **Open reports** and check for `delivery: verified`. Use the two URLs in the output or open the Drive archive above. A second run refreshes the same dated documents.
+3. **Show the result.** Double-click **Open reports** and check for `delivery: verified`. Use the two URLs in the output or open your own Google Drive archive. A second run refreshes the same dated documents.
 
 > The start link points to this laptop. On a fresh machine, follow [Setup](SETUP.md) first. A browser may ask you to sign in to the local n8n account.
 

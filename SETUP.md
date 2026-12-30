@@ -85,3 +85,7 @@ $env:PHI3_LIVE = '1'
 ```
 
 The API validates each source independently and returns the summary status and links. Extraction preserves source wording, but can omit context. Use the linked originals to confirm consequential claims. The test suite covers live model integration, offline failure simulations, calendar rollover, deduplication, document links and Drive verification.
+
+## Updating the public archive
+
+The reports under `news/` are snapshots. The nightly workflow writes to local storage and Drive only. To prepare another date with both local Word reports, run `.\.venv\Scripts\python.exe -B export_archive.py YYYY-MM-DD` with the actual date. Keep the earlier Word reports in place when rebuilding. Review the generated Markdown and links before committing changes to `news/`. Keep the private Drive credentials and raw report directory out of Git.
